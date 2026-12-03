@@ -48,30 +48,28 @@ jobs:
           mkdir -p .aws-sam/build/StorageFunction/node_modules
           cp -r node_modules/security-context .aws-sam/build/StorageFunction/node_modules/
 
+      # the function reads its API key and reservation secret from SSM Parameter Store
+      # (/trustvc/<env>/storage/*), so no secrets are passed to the deploy
       - name: Deploy Dev
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        env:
-          STORAGE_RESERVATION_SECRET: ${{ secrets.STORAGE_RESERVATION_SECRET }}
         run: |
-          test -n "$STORAGE_RESERVATION_SECRET"
           sam deploy \
             --stack-name trustvc-storage-dev \
             --resolve-s3 \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
             --capabilities CAPABILITY_IAM \
-            --parameter-overrides Env=dev "StorageReservationSecret=${STORAGE_RESERVATION_SECRET}"
+            --parameter-overrides Env=dev
 
+      # stack events are emailed through the SNS topic, which only exists in the prod account
       - name: Deploy Prod
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
-        env:
-          STORAGE_RESERVATION_SECRET: ${{ secrets.STORAGE_RESERVATION_SECRET }}
         run: |
-          test -n "$STORAGE_RESERVATION_SECRET"
           sam deploy \
             --stack-name trustvc-storage-prod \
             --resolve-s3 \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
             --capabilities CAPABILITY_IAM \
-            --parameter-overrides Env=prod "StorageReservationSecret=${STORAGE_RESERVATION_SECRET}"
+            --notification-arns arn:aws:sns:ap-southeast-1:543927034483:cloudformation-stack-events \
+            --parameter-overrides Env=prod

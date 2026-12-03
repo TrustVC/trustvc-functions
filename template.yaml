@@ -7,11 +7,6 @@ Parameters:
     Type: String
     AllowedValues: [dev, prod]
     Default: dev
-  StorageReservationSecret:
-    Type: String
-    NoEcho: true
-    MinLength: 32
-    Description: Server-side secret used to derive storage reservation keys.
 
 Globals:
   Function:
@@ -19,6 +14,12 @@ Globals:
     Timeout: 30
     MemorySize: 512
     Architectures: [x86_64]
+    Tracing: Active
+    # CloudWatch Lambda Insights (enhanced monitoring)
+    Layers:
+      - !Sub "arn:aws:lambda:${AWS::Region}:580247275435:layer:LambdaInsightsExtension:66"
+  Api:
+    TracingEnabled: true
 
 Resources:
   StorageFunction:
@@ -31,11 +32,17 @@ Resources:
         Variables:
           TT_AWS_BUCKET_NAME: !Sub "trustvc-storage-${Env}"
           ENV: !Ref Env
-          API_KEY: !Sub "{{resolve:ssm:/trustvc/${Env}/api-key}}"
-          STORAGE_RESERVATION_SECRET: !Ref StorageReservationSecret
+          # SSM SecureString parameters the function reads its secrets from at start-up (src/secrets.ts)
+          API_KEY_PARAM: !Sub "/trustvc/${Env}/storage/api-key"
+          STORAGE_RESERVATION_SECRET_PARAM: !Sub "/trustvc/${Env}/storage/reservation-secret"
       Policies:
         - S3CrudPolicy:
             BucketName: !Sub "trustvc-storage-${Env}"
+        - arn:aws:iam::aws:policy/CloudWatchLambdaInsightsExecutionRolePolicy
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/trustvc/${Env}/storage/*"
       Events:
         ApiProxy:
           Type: Api
