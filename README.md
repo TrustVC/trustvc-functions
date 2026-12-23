@@ -57,16 +57,19 @@ GET
 ### Local Development
 
 1. Install dependencies:
+
 ```bash
 npm install
 ```
 
 2. Start local development server with S3:
+
 ```bash
 npm run start
 ```
 
 This will start:
+
 - Local S3 server (s3rver) on port 4568
 - Lambda function locally
 
@@ -74,11 +77,11 @@ This will start:
 
 Required environment variables:
 
-- `API_KEY`: API key for authentication
+- `API_KEY`: API key for authentication. The deployed function reads it from the SSM SecureString parameter `/trustvc/<env>/storage/api-key`.
 - `SESSION_SECRET`: Secret for express-session
+- `STORAGE_RESERVATION_SECRET`: Server-side secret used to derive storage reservation keys. Set it yourself for local runs. The deployed function reads it from the SSM SecureString parameter `/trustvc/<env>/storage/reservation-secret`. For a new deployment, generate a cryptographically random value with `openssl rand -hex 32` (64 hex characters). When migrating an existing stack, keep its current secret. Replacing the value invalidates reservation ids that have not been uploaded yet.
 - `TT_AWS_BUCKET_NAME`: S3 bucket name for document storage
-- `TT_STORAGE_AWS_ACCESS_KEY_ID`: AWS access key ID for S3
-- `TT_STORAGE_AWS_SECRET_ACCESS_KEY`: AWS secret access key for S3
+- `TT_STORAGE_AWS_ACCESS_KEY_ID` and `TT_STORAGE_AWS_SECRET_ACCESS_KEY`: optional AWS access key for S3. Leave them unset to use the default AWS credentials; the deployed function uses its own IAM role.
 
 For local development, the dummy value in `API_KEY` should work.
 
@@ -88,23 +91,32 @@ For local development, the dummy value in `API_KEY` should work.
 
 1. Install AWS SAM CLI: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html
 
-2. Build the application:
+2. Create the function's secrets as SSM SecureString parameters (default key `aws/ssm`) in the target account, where `<env>` is `dev` or `prod`:
+
+```bash
+aws ssm put-parameter --type SecureString --name /trustvc/<env>/storage/api-key --value '<api-key>'
+aws ssm put-parameter --type SecureString --name /trustvc/<env>/storage/reservation-secret --value "$(openssl rand -hex 32)"
+```
+
+3. Build the application:
+
 ```bash
 sam build
 ```
 
-3. Deploy the application:
+4. Deploy the application:
+
 ```bash
 sam deploy --guided
 ```
 
 During the guided deployment, you'll be prompted for:
+
 - Stack name
 - AWS Region
-- API Key (for authentication)
-- Session Secret
+- Env (`dev` or `prod`)
 
-4. After deployment, SAM will output the API Gateway endpoint URL.
+5. After deployment, SAM will output the API Gateway endpoint URL.
 
 ### Manual Deployment
 
@@ -120,11 +132,13 @@ Alternatively, you can deploy using AWS Lambda and API Gateway manually:
 ## Testing
 
 Run tests:
+
 ```bash
 npm test
 ```
 
 Run tests with CI (includes local S3 and function server):
+
 ```bash
 npm run test:ci
 ```

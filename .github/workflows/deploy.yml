@@ -51,6 +51,8 @@ jobs:
           mkdir -p .aws-sam/build/StorageFunction/node_modules
           cp -r node_modules/security-context .aws-sam/build/StorageFunction/node_modules/
 
+      # the function reads its API key and reservation secret from SSM Parameter Store
+      # (/trustvc/<env>/storage/*), so no secrets are passed to the deploy
       - name: Deploy Dev
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
         run: |
@@ -62,6 +64,7 @@ jobs:
             --capabilities CAPABILITY_IAM \
             --parameter-overrides Env=dev
 
+      # stack events are emailed through the SNS topic, which only exists in the prod account
       - name: Deploy Prod
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
         run: |
@@ -71,4 +74,5 @@ jobs:
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
             --capabilities CAPABILITY_IAM \
+            --notification-arns arn:aws:sns:ap-southeast-1:543927034483:cloudformation-stack-events \
             --parameter-overrides Env=prod
